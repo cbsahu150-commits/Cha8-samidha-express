@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>चाय-समोसा एक्सप्रेस (Chai-Samosa Express)</title>
+    <!-- फॉन्ट: Inter for a modern look -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --street-color: #6B7280; /* Gray street */
+            --sidewalk-color: #A0522D; /* Brown sidewalk */
+            --sky-color: #87CEEB; /* Light blue sky */
+            --player-color: #D97706; /* Orange/Brown for player */
+            --chai-color: #D8B4FE; /* Lavender for Chai */
+            --samosa-color: #FBBF24; /* Amber for Samosa */
+            --obstacle-color: #EF4444; /* Red for obstacles */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #E5E7EB; /* Light background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            color: #1F2937;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 500px;
+            height: 80vh;
+            max-height: 800px;
+            background-color: var(--sky-color);
+            border: 8px solid #374151;
+            border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4), 
+                        0 8px 10px -6px rgba(0, 0, 0, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        #gameCanvas {
+            display: block;
+            background-color: transparent;
+            width: 100%;
+            height: 100%;
+        }
+
+        .ui-panel {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.5), rgba(0,0,0,0));
+            z-index: 10;
+            box-sizing: border-box;
+            color: white;
+            font-weight: 700;
+        }
+
+        .score-display, .info-text {
+            padding: 5px 10px;
+            background-color: rgba(0, 0, 0, 0.6);
+            border-radius: 8px;
+            font-size: 1.1rem;
+        }
+        
+        .game-over-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            color: white;
+            display: none; /* Initially hidden */
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 100;
+            border-radius: 16px;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .game-over-screen h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #FFD700; /* Gold */
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .game-over-screen p {
+            font-size: 1.2rem;
+            margin: 5px 0 20px 0;
+        }
+
+        .restart-button {
+            padding: 12px 25px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            background: linear-gradient(145deg, #10B981, #059669); /* Emerald Gradient */
+            color: white;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.5);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+
+        .restart-button:hover {
+            background: linear-gradient(145deg, #059669, #10B981);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.6);
+        }
+        
+        .instructions {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            text-align: center;
+            padding: 5px;
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.8);
+            background-color: rgba(0, 0, 0, 0.3);
+            border-bottom-left-radius: 16px;
+            border-bottom-right-radius: 16px;
+        }
+
+        /* Mobile Controls Hint (Optional, but good for touch devices) */
+        .mobile-hint {
+            display: none;
+            position: absolute;
+            bottom: 60px;
+            width: 100%;
+            text-align: center;
+            color: white;
+            z-index: 50;
+        }
+        @media (max-width: 600px) {
+            .mobile-hint {
+                display: block;
+            }
+            .instructions {
+                font-size: 0.7rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="ui-panel">
+        <span class="score-display">स्कोर (Score): <span id="scoreValue">0</span></span>
+        <span class="info-text">गति (Speed): <span id="speedValue">1</span>x</span>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="game-over-screen" id="gameOverScreen">
+        <h1>खेल खत्म! (Game Over!)</h1>
+        <p>आपका अंतिम स्कोर (Your Final Score): <span id="finalScore">0</span></p>
+        <button class="restart-button" onclick="restartGame()">फिर से खेलें (Play Again)</button>
+    </div>
+    
+    <div class="instructions">
+        डेस्कटॉप पर: ऊपर कूदने के लिए SPACEBAR या UP ARROW दबाएँ। मोबाइल पर: कूदने के लिए कहीं भी टैप करें।
+    </div>
+</div>
+
+<script>
+    // Global variables for Firebase access (required by environment)
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    // --- Utility Functions for Audio (Required for TTS) ---
+    // Helper to convert base64 to ArrayBuffer
+    function base64ToArrayBuffer(base64) {
+        const binaryString = atob(base64);
+        const len = binaryString.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+            bytes[i] = binaryString.charCodeAt(i);
+        }
+        return bytes.buffer;
+    }
+
+    // Helper to convert PCM 16-bit to WAV format
+    function pcmToWav(pcmData, sampleRate) {
+        const numChannels = 1;
+        const bitsPerSample = 16;
+        const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+        const blockAlign = numChannels * (bitsPerSample / 8);
+        const dataSize = pcmData.byteLength * 2; // Int16Array length is half of byte length
+
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+        let offset = 0;
+
+        // RIFF chunk
+        view.setUint32(offset, 0x52494646, false); offset += 4; // "RIFF"
+        view.setUint32(offset, 36 + dataSize, true); offset += 4; // Chunk size
+        view.setUint32(offset, 0x57415645, false); offset += 4; // "WAVE"
+
+        // FMT chunk
+        view.setUint32(offset, 0x666d7420, false); offset += 4; // "fmt "
+        view.setUint32(offset, 16, true); offset += 4; // Sub-chunk size (16 for PCM)
+        view.setUint16(offset, 1, true); offset += 2; // Audio format (1 for PCM)
+        view.setUint16(offset, numChannels, true); offset += 2; // Num Channels
+        view.setUint32(offset, sampleRate, true); offset += 4; // Sample Rate
+        view.setUint32(offset, byteRate, true); offset += 4; // Byte Rate
+        view.setUint16(offset, blockAlign, true); offset += 2; // Block Align
+        view.setUint16(offset, bitsPerSample, true); offset += 2; // Bits per sample
+
+        // DATA chunk
+        view.setUint32(offset, 0x64617461, false); offset += 4; // "data"
+        view.setUint32(offset, dataSize, true); offset += 4; // Sub-chunk size
+
+        // Write PCM data
+        for (let i = 0; i < pcmData.length; i++) {
+            view.setInt16(offset, pcmData[i], true);
+            offset += 2;
+        }
+
+        return new Blob([view], { type: 'audio/wav' });
+    }
+    
+    // Function to play sound using TTS API
+    async function playSound(textToSpeak) {
+        const apiKey = ""; 
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+        
+        const payload = {
+            contents: [{
+                parts: [{ text: textToSpeak }]
+            }],
+            generationConfig: {
+                responseModalities: ["AUDIO"],
+                speechConfig: {
+                    voiceConfig: {
+                        prebuiltVoiceConfig: { voiceName: "Puck" } // Upbeat voice
+                    }
+                }
+            },
+            model: "gemini-2.5-flash-preview-tts"
+        };
+        
+        let attempt = 0;
+        const maxRetries = 3;
+        
+        while (attempt < maxRetries) {
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType;
+
+                if (audioData && mimeType && mimeType.startsWith("audio/")) {
+                    const sampleRateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = sampleRateMatch ? parseInt(sampleRateMatch[1], 10) : 16000; // Defaulting to 16kHz
+                    
+                    const pcmDataBuffer = base64ToArrayBuffer(audioData);
+                    const pcm16 = new Int16Array(pcmDataBuffer);
+                    const wavBlob = pcmToWav(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+                    
+                    const audio = new Audio(audioUrl);
+                    audio.play();
+                    return; // Success
+                } else {
+                    console.error("TTS: Invalid audio data received.");
+                    break;
+                }
+            } catch (error) {
+                attempt++;
+                if (attempt < maxRetries) {
+                    const delay = Math.pow(2, attempt) * 1000;
+                    // console.warn(`TTS API call failed. Retrying in ${delay / 1000}s...`);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                } else {
+                    console.error("TTS API call failed after multiple retries.", error);
+                    break;
+                }
+            }
+        }
+    }
+
+
+    // --- Game Code ---
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreValueDisplay = document.getElementById('scoreValue');
+    const speedValueDisplay = document.getElementById('speedValue');
+    const finalScoreDisplay = document.getElementById('finalScore');
+    const gameOverScreen = document.getElementById('gameOverScreen');
+
+    let game; // Main game object
+
+    // Constants
+    const GRAVITY = 0.6;
+    const JUMP_STRENGTH = -12;
+    const PLAYER_SIZE = 30;
+    const LANE_HEIGHT = 40; // Height of the main running platform
+
+    // Player Object
+    class Player {
+        constructor() {
+            this.x = canvas.width / 5;
+            this.y = canvas.height - LANE_HEIGHT - PLAYER_SIZE;
+            this.width = PLAYER_SIZE;
+            this.height = PLAYER_SIZE * 1.5; // Slightly taller
+            this.dy = 0; // vertical velocity
+            this.isJumping = false;
+        }
+
+        draw() {
+            ctx.fillStyle = 'white';
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            ctx.shadowBlur = 5;
+            ctx.fillRect(this.x, this.y, this.width, this.height);
+            ctx.shadowBlur = 0;
+
+            // Draw a simplified face/delivery bag (Emoji/Text)
+            ctx.font = '24px Inter';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = 'white';
+            // Simple figure with a 'delivery bag' feel
+            ctx.fillText('🏃', this.x + this.width / 2, this.y + this.height * 0.5);
+        }
+
+        update() {
+            // Apply gravity
+            if (this.y + this.height < canvas.height - LANE_HEIGHT || this.dy < 0) {
+                this.dy += GRAVITY;
+                this.y += this.dy;
+                this.isJumping = true;
+            } else {
+                this.dy = 0;
+                this.y = canvas.height - LANE_HEIGHT - this.height;
+                this.isJumping = false;
+            }
+        }
+
+        jump() {
+            if (!this.isJumping) {
+                this.dy = JUMP_STRENGTH;
+                this.isJumping = true;
+                playSound("Jumping! Take that!"); // TTS feedback
+            }
+        }
+    }
+
+    // Game Element (Obstacle or Collectible)
+    class GameElement {
+        constructor(type, x, y, width, height, icon) {
+            this.type = type; // 'obstacle' or 'collectible'
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+            this.icon = icon;
+            this.collected = false;
+        }
+
+        draw() {
+            ctx.font = `${this.height}px Inter`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(this.icon, this.x + this.width / 2, this.y + this.height / 2);
+
+            // Optional: Draw hit box for debugging
+            // ctx.strokeStyle = this.type === 'obstacle' ? 'red' : 'green';
+            // ctx.strokeRect(this.x, this.y, this.width, this.height);
+        }
+
+        update(speed) {
+            this.x -= speed;
+        }
+
+        // Simple AABB collision detection
+        collidesWith(player) {
+            return player.x < this.x + this.width &&
+                   player.x + player.width > this.x &&
+                   player.y < this.y + this.height &&
+                   player.y + player.height > this.y;
+        }
+    }
+
+    // Main Game State and Logic
+    class Game {
+        constructor() {
+            this.score = 0;
+            this.gameSpeed = 5; // Initial speed
+            this.maxSpeed = 15;
+            this.speedIncreaseRate = 0.005;
+            this.isPaused = false;
+            this.elements = [];
+            this.lastSpawnTime = 0;
+            this.spawnInterval = 1000; // milliseconds
+            this.player = new Player();
+            this.isRunning = true;
+        }
+
+        init() {
+            this.score = 0;
+            this.gameSpeed = 5;
+            this.isPaused = false;
+            this.elements = [];
+            this.lastSpawnTime = 0;
+            this.isRunning = true;
+            this.player = new Player();
+
+            gameOverScreen.style.display = 'none';
+            this.updateUI();
+
+            // Start the game loop
+            this.lastTime = 0;
+            requestAnimationFrame(this.gameLoop.bind(this));
+            
+            // Initial greeting
+            playSound("चाय समोसा एक्सप्रेस में आपका स्वागत है! दौड़ो और इकट्ठा करो!");
+        }
+
+        updateUI() {
+            scoreValueDisplay.textContent = Math.floor(this.score);
+            speedValueDisplay.textContent = this.gameSpeed.toFixed(1);
+        }
+
+        spawnElement(timestamp) {
+            if (timestamp - this.lastSpawnTime > this.spawnInterval) {
+                const isObstacle = Math.random() < 0.7; // 70% chance of obstacle
+                let element;
+
+                // Determine position (always on the lane)
+                const y = canvas.height - LANE_HEIGHT;
+                const x = canvas.width;
+
+                if (isObstacle) {
+                    const obstacles = [
+                        { icon: '🐄', w: 40, h: 40 }, // Cow
+                        { icon: '🚧', w: 30, h: 30 }  // Construction/Pothole
+                    ];
+                    const obs = obstacles[Math.floor(Math.random() * obstacles.length)];
+                    element = new GameElement('obstacle', x, y - obs.h, obs.w, obs.h, obs.icon);
+                } else {
+                    const collectibles = [
+                        { icon: '☕', w: 25, h: 25, score: 10 }, // Chai
+                        { icon: '🥟', w: 25, h: 25, score: 5 }   // Samosa
+                    ];
+                    const coll = collectibles[Math.floor(Math.random() * collectibles.length)];
+                    // Collectibles can be slightly higher for jump challenge
+                    const collectibleY = y - coll.h - (Math.random() * 50);
+                    element = new GameElement('collectible', x, collectibleY, coll.w, coll.h, coll.icon);
+                    element.scoreValue = coll.score;
+                }
+
+                this.elements.push(element);
+
+                // Adjust spawn interval based on speed
+                this.spawnInterval = Math.max(500, 1500 - (this.gameSpeed * 50));
+                this.lastSpawnTime = timestamp;
+            }
+        }
+
+        update(deltaTime) {
+            if (!this.isRunning || this.isPaused) return;
+
+            // 1. Update Game Speed and Score
+            this.gameSpeed = Math.min(this.maxSpeed, this.gameSpeed + this.speedIncreaseRate * deltaTime);
+            this.score += this.gameSpeed * (deltaTime / 1000) * 0.5; // Score based on distance/time
+
+            // 2. Update Player
+            this.player.update();
+
+            // 3. Update Elements
+            this.elements.forEach((el, index) => {
+                el.update(this.gameSpeed);
+
+                // Check collision
+                if (el.collidesWith(this.player)) {
+                    if (el.type === 'obstacle') {
+                        this.gameOver();
+                    } else if (el.type === 'collectible' && !el.collected) {
+                        el.collected = true;
+                        this.score += el.scoreValue;
+                        playSound(el.icon === '☕' ? "Yum! Chai time!" : "Samosa!");
+                        // Move off-screen or mark for removal immediately
+                        el.x = -100;
+                    }
+                }
+            });
+
+            // 4. Clean up old elements
+            this.elements = this.elements.filter(el => el.x + el.width > 0 && !el.collected);
+
+            this.updateUI();
+        }
+
+        draw() {
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Road (Ground)
+            ctx.fillStyle = varColor('--street-color');
+            ctx.fillRect(0, canvas.height - LANE_HEIGHT, canvas.width, LANE_HEIGHT);
+            
+            // Draw Divider Lines (Dashed)
+            ctx.strokeStyle = 'yellow';
+            ctx.lineWidth = 4;
+            ctx.setLineDash([15, 10]);
+            ctx.beginPath();
+            ctx.moveTo(0, canvas.height - LANE_HEIGHT / 2);
+            ctx.lineTo(canvas.width, canvas.height - LANE_HEIGHT / 2);
+            ctx.stroke();
+            ctx.setLineDash([]); // Reset line dash
+
+            // Draw Elements
+            this.elements.forEach(el => el.draw());
+
+            // Draw Player
+            this.player.draw();
+        }
+
+        gameLoop(timestamp) {
+            if (!this.isRunning) return;
+
+            // Calculate delta time in seconds
+            const deltaTime = timestamp - (this.lastTime || timestamp);
+            this.lastTime = timestamp;
+
+            if (!this.isPaused) {
+                this.spawnElement(timestamp);
+                this.update(deltaTime / 1000); // Pass delta time in seconds
+                this.draw();
+            }
+
+            requestAnimationFrame(this.gameLoop.bind(this));
+        }
+
+        gameOver() {
+            this.isRunning = false;
+            this.isPaused = true;
+            finalScoreDisplay.textContent = Math.floor(this.score);
+            gameOverScreen.style.display = 'flex';
+            playSound("अरे नहीं! खेल खत्म। बेहतर कोशिश करो!"); // Game over TTS
+        }
+    }
+
+    // Utility to get CSS variable color
+    function varColor(variable) {
+        return getComputedStyle(document.documentElement).getPropertyValue(variable);
+    }
+
+    // --- Event Handlers and Initialization ---
+
+    function handleResize() {
+        // Set canvas size to container size
+        const container = document.querySelector('.game-container');
+        canvas.width = container.clientWidth;
+        canvas.height = container.clientHeight;
+
+        if (game && game.isRunning) {
+             // Re-initialize player position based on new canvas height
+             game.player.y = canvas.height - LANE_HEIGHT - game.player.height;
+        }
+    }
+
+    function handleKeyPress(e) {
+        if (!game || !game.isRunning || game.isPaused) return;
+
+        if (e.code === 'Space' || e.code === 'ArrowUp') {
+            e.preventDefault(); // Prevent spacebar from scrolling
+            game.player.jump();
+        }
+    }
+    
+    // Simple tap/click handler for mobile jump
+    function handleTap(e) {
+        if (!game || !game.isRunning || game.isPaused) return;
+        
+        // Prevent accidental restart on game over screen
+        if (e.target.closest('.game-over-screen')) return; 
+
+        game.player.jump();
+    }
+
+    function startGame() {
+        handleResize();
+        game = new Game();
+        game.init();
+    }
+
+    window.onload = function() {
+        // Setup resize observer and initial resize
+        window.addEventListener('resize', handleResize);
+        
+        // Add event listeners for controls
+        document.addEventListener('keydown', handleKeyPress);
+        canvas.addEventListener('click', handleTap);
+        
+        // Start the game
+        startGame();
+    }
+
+    function restartGame() {
+        // Simple function called by the button
+        startGame();
+    }
+</script>
+
+</body>
+</html>
